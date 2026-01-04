@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="帳戶管家">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2830/2830284.png">
+    
+    <title>帳戶管家</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg: #1C1C1E; --card: #2C2C2E; --text: #FFFFFF;
+            --accent: #0A84FF; --success: #30D158; --danger: #FF453A; --shadow: rgba(0,0,0,0.4);
+        }
+        [data-theme='light'] {
+            --bg: #F2F2F7; --card: #FFFFFF; --text: #1C1C1E;
+            --accent: #007AFF; --success: #34C759; --danger: #FF3B30; --shadow: rgba(0,0,0,0.08);
+        }
+        [data-theme='morandi'] { --bg: #E7E6E1; --card: #F7F6F2; --text: #4A4A4A; --accent: #91A398; --success: #A2B5BB; --danger: #CFB997; --shadow: rgba(0,0,0,0.05); }
+        [data-theme='purple'] { --bg: #2D2438; --card: #3D324C; --text: #E0D7E5; --accent: #BF5AF2; --success: #FFD60A; --danger: #FF375F; --shadow: rgba(0,0,0,0.3); }
+
+        body { font-family: -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: env(safe-area-inset-top) 20px 120px 20px; transition: 0.4s; }
+        .container { max-width: 600px; margin: 0 auto; }
+        
+        .header-row { display: flex; justify-content: space-between; align-items: center; margin: 20px 0; }
+        .theme-dropdown { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--accent); background: var(--card); color: var(--text); font-size: 14px; outline: none; }
+
+        /* 圖表區 */
+        .charts-wrapper { display: flex; flex-direction: column; gap: 15px; margin-bottom: 20px; }
+        .chart-box { height: 230px; background: var(--card); padding: 15px; border-radius: 24px; box-shadow: 0 8px 20px var(--shadow); border: 1px solid rgba(255,255,255,0.05); }
+
+        /* 清單與總額區 */
+        .card { background: var(--card); padding: 20px; border-radius: 24px; box-shadow: 0 8px 20px var(--shadow); margin-bottom: 25px; border: 1px solid rgba(255,255,255,0.05); }
+        .list-item { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; border-bottom: 1px solid rgba(128,128,128,0.1); }
+        .bank-info { flex: 1; }
+        .bank-name { font-weight: 700; font-size: 17px; display: block; margin-bottom: 2px; }
+        .bank-amount { color: var(--accent); font-weight: 700; font-family: 'SF Mono', monospace; font-size: 18px; }
+
+        /* 調整按鈕美化 */
+        .action-group { display: flex; align-items: center; gap: 6px; }
+        .btn-icon { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; border: none; cursor: pointer; transition: 0.2s; background: rgba(128,128,128,0.15); color: var(--text); font-size: 12px; }
+        .btn-icon:active { transform: scale(0.85); opacity: 0.7; }
+        .btn-icon.disabled { opacity: 0.2; pointer-events: none; }
+        .btn-edit-text { padding: 0 10px; font-size: 11px; font-weight: 700; background: rgba(10, 132, 255, 0.12); color: var(--accent); width: auto; }
+        .btn-del-text { padding: 0 10px; font-size: 11px; font-weight: 700; background: rgba(255, 69, 58, 0.12); color: var(--danger); width: auto; }
+
+        /* 總金額顯示 */
+        .total-container { text-align: center; position: relative; padding: 40px 10px 10px 10px; margin-top: 10px; border-top: 1px solid rgba(128,128,128,0.1); overflow: hidden; }
+        .total-container::before { content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 200px; height: 200px; background: var(--danger); filter: blur(90px); opacity: 0.15; z-index: 0; pointer-events: none; }
+        .total-label { font-size: 14px; font-weight: 700; opacity: 0.5; margin-bottom: 5px; position: relative; z-index: 1; }
+        .total-val { font-size: 52px; font-weight: 900; color: var(--danger); margin: 5px 0; letter-spacing: -2px; position: relative; z-index: 1; transition: 0.3s; }
+        .total-val.is-hidden { filter: blur(18px); transform: scale(0.95); }
+        .unit-tag { display: inline-block; padding: 6px 16px; background: rgba(128,128,128,0.1); border-radius: 20px; font-size: 11px; font-weight: 700; opacity: 0.8; margin-top: 10px; position: relative; z-index: 1; }
+        .eye-icon { position: absolute; right: 0; top: 10px; font-size: 24px; cursor: pointer; opacity: 0.3; z-index: 2; }
+
+        /* 底部輸入與工具區 */
+        .bottom-controls { margin-top: 40px; }
+        .section-title { font-size: 14px; font-weight: 700; margin-bottom: 12px; opacity: 0.6; padding-left: 10px; }
+        input { width: 100%; padding: 15px; border-radius: 16px; border: 1px solid rgba(128,128,128,0.2); margin-bottom: 12px; box-sizing: border-box; background: var(--card); color: var(--text); font-size: 16px; outline: none; }
+        .primary-btn { width: 100%; padding: 16px; background: var(--accent); color: white; border: none; border-radius: 16px; font-weight: 700; font-size: 16px; cursor: pointer; margin-bottom: 20px; }
+        
+        .tool-bar { display: flex; gap: 10px; margin-top: 10px; border-top: 1px solid rgba(128,128,128,0.1); padding-top: 20px; }
+        .btn-tool { flex: 1; background: rgba(128,128,128,0.12); border: none; padding: 14px; border-radius: 12px; color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; }
+    </style>
+</head>
+<body data-theme="dark">
+
+<div class="container">
+    <div class="header-row">
+        <h1 style="margin:0; font-size: 26px; font-weight: 800; letter-spacing: -1px;">🏦 帳戶管家</h1>
+        <select class="theme-dropdown" id="themeSelect" onchange="setTheme(this.value)">
+            <option value="dark">專業黑</option>
+            <option value="light">Apple 純白</option>
+            <option value="morandi">莫蘭迪綠</option>
+            <option value="purple">午夜紫色</option>
+        </select>
+    </div>
+
+    <div class="charts-wrapper">
+        <div class="chart-box"><canvas id="lineChart"></canvas></div>
+        <div class="chart-box"><canvas id="barChart"></canvas></div>
+    </div>
+
+    <div class="card">
+        <div id="accountList"></div>
+        <div class="total-container">
+            <div class="eye-icon" onclick="togglePrivacy()">👁️</div>
+            <div class="total-label">資產總額</div>
+            <div class="total-val" id="totalDisplay">0.00</div>
+            <div class="unit-tag">計量單位：萬元 TWD</div>
+        </div>
+    </div>
+
+    <div class="bottom-controls">
+        <div class="section-title">新增或修改帳戶</div>
+        <div class="card" style="padding: 15px; box-shadow: none;">
+            <input type="text" id="bankName" placeholder="銀行名稱 (如: 中信、台銀)">
+            <input type="number" id="balance" step="0.01" placeholder="帳戶餘額 (萬元)">
+            <button class="primary-btn" onclick="addAccount()">確認新增帳戶</button>
+            
+            <div class="tool-bar">
+                <button class="btn-tool" onclick="exportData()">💾 備份資料</button>
+                <button class="btn-tool" onclick="document.getElementById('fileInput').click()">📂 匯入資產</button>
+                <input type="file" id="fileInput" accept=".json" onchange="importData(event)" style="display:none">
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let accounts = JSON.parse(localStorage.getItem('myBankApp_Final_V21')) || [];
+    let currentTheme = localStorage.getItem('myAppTheme') || 'dark';
+    let isPrivate = false;
+    let editId = null;
+    let lineChartObj, barChartObj;
+
+    const barColors = ['#0A84FF', '#30D158', '#FF9F0A', '#BF5AF2', '#FF375F', '#64D2FF', '#FF453A'];
+
+    document.getElementById('themeSelect').value = currentTheme;
+    setTheme(currentTheme);
+    renderUI();
+
+    function setTheme(theme) {
+        document.body.setAttribute('data-theme', theme);
+        localStorage.setItem('myAppTheme', theme);
+        updateCharts();
+    }
+
+    function togglePrivacy() { isPrivate = !isPrivate; renderUI(); }
+
+    function addAccount() {
+        const n = document.getElementById('bankName'), b = document.getElementById('balance');
+        if (!n.value || !b.value) return;
+        accounts.push({ id: Date.now(), name: n.value, balance: parseFloat(b.value) });
+        save(); n.value = ''; b.value = '';
+        window.scrollTo({ top: 0, behavior: 'smooth' }); // 新增後自動滑回上方看結果
+    }
+
+    function moveAccount(index, direction) {
+        const newIndex = index + direction;
+        if (newIndex < 0 || newIndex >= accounts.length) return;
+        [accounts[index], accounts[newIndex]] = [accounts[newIndex], accounts[index]];
+        save();
+    }
+
+    function save() {
+        localStorage.setItem('myBankApp_Final_V21', JSON.stringify(accounts));
+        renderUI(); updateCharts();
+    }
+
+    function renderUI() {
+        const list = document.getElementById('accountList');
+        const totalDisp = document.getElementById('totalDisplay');
+        list.innerHTML = '';
+        let total = 0;
+
+        accounts.forEach((acc, index) => {
+            total += acc.balance;
+            if (editId === acc.id) {
+                list.innerHTML += `<div class="list-item" style="flex-direction:column; align-items:stretch; gap:10px; border: 1px solid var(--accent); padding:15px; border-radius:18px;">
+                    <input type="text" id="editN-${acc.id}" value="${acc.name}" style="margin:0">
+                    <input type="number" id="editB-${acc.id}" value="${acc.balance}" step="0.01" style="margin:0">
+                    <div style="display:flex; gap:10px"><button class="primary-btn" style="flex:1; margin:0" onclick="saveEdit(${acc.id})">儲存</button>
+                    <button class="btn-tool" style="flex:1" onclick="editId=null;renderUI()">取消</button></div>
+                </div>`;
+            } else {
+                list.innerHTML += `<div class="list-item">
+                    <div class="bank-info">
+                        <span class="bank-name">${acc.name}</span>
+                        <span class="bank-amount">${isPrivate?'****':acc.balance.toFixed(2)} <span style="font-size:12px; font-weight:normal; opacity:0.5">萬</span></span>
+                    </div>
+                    <div class="action-group">
+                        <button class="btn-icon ${index===0?'disabled':''}" onclick="moveAccount(${index}, -1)">▲</button>
+                        <button class="btn-icon ${index===accounts.length-1?'disabled':''}" onclick="moveAccount(${index}, 1)">▼</button>
+                        <button class="btn-icon btn-edit-text" onclick="editId=${acc.id};renderUI()">修改</button>
+                        <button class="btn-icon btn-del-text" onclick="deleteAcc(${acc.id})">刪除</button>
+                    </div>
+                </div>`;
+            }
+        });
+        totalDisp.innerText = total.toFixed(2);
+        isPrivate ? totalDisp.classList.add('is-hidden') : totalDisp.classList.remove('is-hidden');
+    }
+
+    function deleteAcc(id) { if(confirm('確定刪除此紀錄？')) { accounts = accounts.filter(a => a.id !== id); save(); } }
+    function saveEdit(id) {
+        const idx = accounts.findIndex(a => a.id === id);
+        accounts[idx].name = document.getElementById(`editN-${id}`).value;
+        accounts[idx].balance = parseFloat(document.getElementById(`editB-${id}`).value);
+        editId = null; save();
+    }
+
+    function exportData() {
+        const blob = new Blob([JSON.stringify(accounts, null, 2)], {type: "application/json"});
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+        a.download = `money_backup_${new Date().toISOString().slice(0,10)}.json`; a.click();
+    }
+
+    function importData(e) {
+        const reader = new FileReader();
+        reader.onload = (f) => { try { accounts = JSON.parse(f.target.result); save(); alert('匯入成功'); } catch(err) { alert('格式錯誤'); } };
+        reader.readAsText(e.target.files[0]);
+    }
+
+    function updateCharts() {
+        const ctxL = document.getElementById('lineChart').getContext('2d'), ctxB = document.getElementById('barChart').getContext('2d');
+        if (lineChartObj) lineChartObj.destroy(); if (barChartObj) barChartObj.destroy();
+        const themeAccent = getComputedStyle(document.body).getPropertyValue('--accent').trim();
+        const themeText = getComputedStyle(document.body).getPropertyValue('--text').trim();
+        Chart.defaults.color = themeText;
+        const labels = accounts.map(a => a.name);
+        let sum = 0; const cumulative = accounts.map(a => sum += a.balance);
+        const commonScales = {
+            y: { grid: { color: 'rgba(128,128,128,0.05)' }, ticks: { font: { size: 10 } } },
+            x: { grid: { display: false }, ticks: { maxRotation: 45, minRotation: 45, autoSkip: false, font: { size: 11, weight: '600' } } }
+        };
+        lineChartObj = new Chart(ctxL, { type: 'line', data: { labels: labels, datasets: [{ label: '累計', data: cumulative, borderColor: themeAccent, backgroundColor: themeAccent+'11', fill: true, tension: 0.4, pointRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, layout: { padding: { bottom: 15 } }, plugins: { legend: { display: false } }, scales: commonScales } });
+        barChartObj = new Chart(ctxB, { type: 'bar', data: { labels: labels, datasets: [{ data: accounts.map(a => a.balance), backgroundColor: barColors, borderRadius: 8 }] }, options: { responsive: true, maintainAspectRatio: false, layout: { padding: { bottom: 15 } }, plugins: { legend: { display: false } }, scales: commonScales } });
+    }
+</script>
+</body>
+</html>
